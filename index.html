@@ -1,0 +1,1836 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>מדריד שלנו 3D — יומן זכרונות מהטיול</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800&display=swap');
+
+    :root {
+      --bg-deep: #140f24;
+      --bg-mid: #2c1638;
+      --bg-warm: #5e2438;
+      --accent-gold: #f5b942;
+      --accent-rose: #f472b6;
+      --glass-bg: rgba(20, 15, 36, 0.72);
+      --glass-border: rgba(255, 224, 178, 0.18);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Heebo', system-ui, -apple-system, sans-serif;
+      color: #fff8f0;
+      background:
+        radial-gradient(circle at 75% 18%, rgba(245, 185, 66, 0.22), transparent 42%),
+        radial-gradient(circle at 20% 82%, rgba(244, 114, 182, 0.20), transparent 46%),
+        radial-gradient(circle at 50% 50%, rgba(168, 85, 247, 0.14), transparent 60%),
+        linear-gradient(155deg, #0e0a1d 0%, #241335 45%, #3d1c34 78%, #1a0f28 100%);
+      user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      touch-action: none;
+      cursor: grab;
+    }
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+
+    .glass {
+      background: var(--glass-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+    }
+
+    .glass-light {
+      background: rgba(255, 248, 240, 0.08);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 236, 210, 0.14);
+    }
+
+    .gold-gradient-text {
+      background: linear-gradient(120deg, #ffe08a 0%, #f5b942 45%, #f472b6 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .btn-gold {
+      background: linear-gradient(135deg, #f5b942 0%, #e67e22 100%);
+      color: #1c1026;
+      font-weight: 700;
+      box-shadow: 0 6px 20px rgba(245, 185, 66, 0.35);
+      transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+    }
+    .btn-gold:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 24px rgba(245, 185, 66, 0.5);
+      filter: brightness(1.06);
+    }
+    .btn-gold:active {
+      transform: translateY(0) scale(0.98);
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Custom subtle scrollbar inside drawer */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(245, 185, 66, 0.35);
+      border-radius: 999px;
+    }
+
+    .drawer-panel {
+      transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
+    }
+    .drawer-closed-desktop {
+      transform: translateX(-115%);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .drawer-open {
+      transform: translate(0, 0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    @media (max-width: 767px) {
+      .drawer-closed-desktop {
+        transform: translateY(110%);
+      }
+      #day-drawer {
+        top: auto;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        width: 100%;
+        height: 78vh;
+        border-radius: 1.5rem 1.5rem 0 0;
+        border-bottom: none;
+      }
+    }
+
+    .day-pill {
+      transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .day-pill.active {
+      background: linear-gradient(135deg, rgba(245, 185, 66, 0.95), rgba(244, 114, 182, 0.9));
+      color: #180e24;
+      border-color: rgba(255, 255, 255, 0.55);
+      box-shadow: 0 6px 20px rgba(245, 185, 66, 0.38);
+      transform: translateY(-2px);
+    }
+
+    .dropzone-active {
+      border-color: #f5b942 !important;
+      background: rgba(245, 185, 66, 0.16) !important;
+    }
+
+    .toast-enter {
+      animation: toastIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translate(-50%, 16px) scale(0.95); }
+      to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D WebGL Canvas -->
+  <div id="canvas-container" aria-label="גלריית זכרונות תלת מימדית של הטיול למדריד"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="fixed top-3 left-3 right-3 z-20 flex items-center justify-between gap-2 pointer-events-none">
+    <!-- Brand & Trip Dates -->
+    <div class="glass rounded-2xl px-3.5 py-2 flex items-center gap-3 pointer-events-auto">
+      <div class="w-9 h-9 rounded-xl flex items-center justify-center bg-gradient-to-br from-amber-400 via-orange-400 to-pink-500 text-slate-950 shadow-lg shrink-0">
+        <i data-lucide="sparkles" class="w-5 h-5"></i>
+      </div>
+      <div class="leading-tight">
+        <h1 class="text-sm sm:text-base font-extrabold tracking-tight gold-gradient-text">מדריד שלנו 3D</h1>
+        <p class="text-[11px] sm:text-xs text-amber-100/75 font-medium">30.12 – 05.01 · יומן זכרונות זוגי</p>
+      </div>
+    </div>
+
+    <!-- Center Progress Pill (Desktop) -->
+    <div class="hidden lg:flex glass rounded-full px-4 py-1.5 items-center gap-3 pointer-events-auto">
+      <span class="text-xs font-semibold text-amber-100/90" id="header-progress-text">0 / 17 תמונות הועלו</span>
+      <div class="w-32 h-2 bg-white/10 rounded-full overflow-hidden">
+        <div id="header-progress-bar" class="h-full rounded-full bg-gradient-to-r from-amber-400 to-pink-400 transition-all duration-500" style="width: 0%"></div>
+      </div>
+      <span id="header-days-done" class="text-[11px] px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-200 font-bold">0/7 ימים</span>
+    </div>
+
+    <!-- Quick Action Buttons -->
+    <div class="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
+      <button id="btn-checklist" class="glass rounded-xl px-2.5 sm:px-3 py-2 text-xs font-semibold text-amber-50 hover:bg-white/15 transition flex items-center gap-1.5" title="משימות וצ'ק-ליסט לטיול">
+        <i data-lucide="check-square" class="w-4 h-4 text-amber-300"></i>
+        <span class="hidden sm:inline">משימות טיול</span>
+        <span id="checklist-badge" class="bg-amber-400/25 text-amber-200 text-[10px] font-bold px-1.5 py-0.5 rounded-full">0/6</span>
+      </button>
+
+      <button id="btn-rotate" class="glass rounded-xl p-2 text-amber-50 hover:bg-white/15 transition" title="סיבוב אוטומטי">
+        <i data-lucide="orbit" class="w-4 h-4 text-amber-300" id="icon-rotate"></i>
+      </button>
+
+      <button id="btn-reset-cam" class="glass rounded-xl p-2 text-amber-50 hover:bg-white/15 transition hidden sm:flex" title="איפוס זווית מצלמה">
+        <i data-lucide="focus" class="w-4 h-4 text-pink-300"></i>
+      </button>
+
+      <button id="btn-backup" class="glass rounded-xl p-2 text-amber-50 hover:bg-white/15 transition" title="גיבוי ושחזור זכרונות">
+        <i data-lucide="download" class="w-4 h-4 text-emerald-300"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Floating 3D View Switcher & Hint -->
+  <div class="fixed top-20 left-1/2 -translate-x-1/2 z-10 flex flex-col items-center gap-2 pointer-events-none">
+    <div class="glass rounded-full p-1 flex items-center gap-1 pointer-events-auto">
+      <button data-view="carousel" class="view-btn px-3 py-1 rounded-full text-xs font-bold transition bg-amber-400 text-slate-950 shadow">גלגל 3D</button>
+      <button data-view="wall" class="view-btn px-3 py-1 rounded-full text-xs font-semibold transition text-amber-100/80 hover:text-white">גלריה 3D</button>
+      <button data-view="spiral" class="view-btn px-3 py-1 rounded-full text-xs font-semibold transition text-amber-100/80 hover:text-white">ספירלה 3D</button>
+    </div>
+    <p id="scene-hint" class="text-[11px] text-amber-100/70 bg-black/30 backdrop-blur-sm px-3 py-0.5 rounded-full hidden sm:block">
+      גררו לסיבוב · גללו לזום · לחצו על כרטיס 3D להעלאת תמונה
+    </p>
+  </div>
+
+  <!-- Day Strip Navigation (Bottom) -->
+  <nav class="fixed bottom-3 left-3 right-3 z-20 flex flex-col items-center gap-2 pointer-events-none">
+    <!-- Mobile compact progress bar -->
+    <div class="lg:hidden glass rounded-full px-3.5 py-1 flex items-center gap-2.5 pointer-events-auto">
+      <span class="text-[11px] font-semibold text-amber-100/90" id="mobile-progress-text">0 / 17 תמונות</span>
+      <div class="w-24 h-1.5 bg-white/10 rounded-full overflow-hidden">
+        <div id="mobile-progress-bar" class="h-full rounded-full bg-gradient-to-r from-amber-400 to-pink-400 transition-all duration-500" style="width: 0%"></div>
+      </div>
+    </div>
+
+    <div class="glass rounded-2xl p-1.5 max-w-full overflow-x-auto no-scrollbar pointer-events-auto flex items-center gap-1.5" id="day-strip">
+      <!-- Populated dynamically -->
+    </div>
+  </nav>
+
+  <!-- Slide-Over Day Memory & Photo Upload Drawer -->
+  <aside id="day-drawer" class="drawer-panel drawer-closed-desktop fixed top-20 bottom-24 left-3 z-30 w-[390px] max-w-[calc(100vw-1.5rem)] glass rounded-3xl flex flex-col overflow-hidden">
+    <!-- Drawer Header -->
+    <div class="px-5 pt-4 pb-3 border-b border-white/10 flex items-start justify-between gap-3 shrink-0" id="drawer-header-bg">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2 mb-1">
+          <span id="drawer-day-badge" class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-200 border border-amber-300/30">יום 1</span>
+          <span id="drawer-date" class="text-xs text-amber-100/75 font-medium">יום רביעי · 30.12.2026</span>
+        </div>
+        <h2 id="drawer-title" class="text-lg font-extrabold text-white truncate">ממריאים למדריד וגראן ויה</h2>
+        <p id="drawer-subtitle" class="text-xs text-amber-100/70 mt-0.5 leading-snug"></p>
+      </div>
+      <button id="btn-close-drawer" class="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white transition shrink-0" aria-label="סגור חלונית">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <!-- Drawer Day Progress & Quick Nav -->
+    <div class="px-5 py-2.5 bg-black/20 flex items-center justify-between gap-3 border-b border-white/5 shrink-0">
+      <div class="flex-1">
+        <div class="flex justify-between text-[11px] mb-1">
+          <span class="text-amber-100/80 font-semibold">התקדמות היום</span>
+          <span id="drawer-progress-label" class="text-amber-300 font-bold">0/4</span>
+        </div>
+        <div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
+          <div id="drawer-progress-bar" class="h-full bg-gradient-to-r from-amber-400 to-pink-400 transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+      <div class="flex items-center gap-1">
+        <button id="btn-prev-day" class="p-1.5 rounded-lg glass-light hover:bg-white/15 transition" title="יום קודם">
+          <i data-lucide="chevron-right" class="w-4 h-4"></i>
+        </button>
+        <button id="btn-next-day" class="p-1.5 rounded-lg glass-light hover:bg-white/15 transition" title="יום הבא">
+          <i data-lucide="chevron-left" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Missions List -->
+    <div id="missions-container" class="flex-1 overflow-y-auto custom-scroll p-4 space-y-3.5">
+      <!-- Mission cards rendered dynamically -->
+    </div>
+  </aside>
+
+  <!-- Hidden shared file input -->
+  <input type="file" id="global-file-input" accept="image/*" class="hidden" />
+
+  <!-- Bonus Trip Checklist Modal -->
+  <div id="checklist-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/65 backdrop-blur-sm p-4">
+    <div class="glass rounded-3xl w-full max-w-md max-h-[85vh] flex flex-col overflow-hidden border border-amber-300/25">
+      <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold text-white flex items-center gap-2">
+            <i data-lucide="luggage" class="w-5 h-5 text-amber-300"></i>
+            משימות וצ'ק-ליסט למדריד
+          </h3>
+          <p class="text-xs text-amber-100/70 mt-0.5">הפרטים שסיכמנו שלא כדאי לשכוח בטיול</p>
+        </div>
+        <button id="btn-close-checklist" class="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="checklist-items" class="p-4 space-y-2.5 overflow-y-auto custom-scroll"></div>
+    </div>
+  </div>
+
+  <!-- Backup / Export Modal -->
+  <div id="backup-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/65 backdrop-blur-sm p-4">
+    <div class="glass rounded-3xl w-full max-w-md overflow-hidden border border-amber-300/25">
+      <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold text-white flex items-center gap-2">
+            <i data-lucide="shield-check" class="w-5 h-5 text-emerald-300"></i>
+            שמירה וגיבוי הזכרונות
+          </h3>
+          <p class="text-xs text-amber-100/70 mt-0.5">התמונות והכיתובים נשמרים אוטומטית בדפדפן</p>
+        </div>
+        <button id="btn-close-backup" class="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-3">
+        <p class="text-xs text-amber-100/80 leading-relaxed">
+          רוצים לשמור עותק בטוח של כל האלבום או להעביר למכשיר אחר? ניתן לייצא קובץ גיבוי מלא (JSON) עם כל התמונות והכיתובים ולטעון אותו בכל רגע.
+        </p>
+        <button id="btn-export-json" class="w-full btn-gold rounded-2xl py-2.5 text-sm flex items-center justify-center gap-2">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          הורד גיבוי מלא של האלבום
+        </button>
+        <label class="w-full glass-light hover:bg-white/15 rounded-2xl py-2.5 text-sm font-semibold text-amber-50 flex items-center justify-center gap-2 cursor-pointer transition">
+          <i data-lucide="upload" class="w-4 h-4 text-amber-300"></i>
+          שחזור מאלבום גיבוי (JSON)
+          <input type="file" id="input-import-json" accept=".json,application/json" class="hidden" />
+        </label>
+        <div class="pt-3 border-t border-white/10 flex flex-col gap-2">
+          <button id="btn-reset-confirm-trigger" class="w-full rounded-xl py-2 text-xs font-semibold text-rose-300 hover:bg-rose-500/15 transition">
+            איפוס כל התמונות והנתונים
+          </button>
+          <div id="reset-confirm-box" class="hidden rounded-xl bg-rose-500/15 border border-rose-400/30 p-3 text-center space-y-2">
+            <p class="text-xs text-rose-100 font-semibold">בטוחים שרוצים למחוק את כל התמונות והכיתובים?</p>
+            <div class="flex gap-2 justify-center">
+              <button id="btn-reset-yes" class="px-4 py-1.5 rounded-lg bg-rose-500 text-white text-xs font-bold hover:bg-rose-600 transition">כן, מחק הכל</button>
+              <button id="btn-reset-no" class="px-4 py-1.5 rounded-lg bg-white/10 text-white text-xs font-semibold hover:bg-white/20 transition">ביטול</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fullscreen Photo Lightbox -->
+  <div id="lightbox-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/90 backdrop-blur-md p-4">
+    <button id="btn-close-lightbox" class="absolute top-4 left-4 p-2.5 rounded-full bg-white/15 hover:bg-white/25 text-white transition" aria-label="סגור">
+      <i data-lucide="x" class="w-6 h-6"></i>
+    </button>
+    <div class="max-w-3xl w-full flex flex-col items-center gap-3">
+      <img id="lightbox-img" src="" alt="תמונה מהטיול" class="max-h-[72vh] max-w-full rounded-2xl shadow-2xl border border-white/15 object-contain" />
+      <div class="text-center px-4">
+        <p id="lightbox-title" class="text-sm font-bold text-amber-200"></p>
+        <p id="lightbox-caption" class="text-xs text-white/80 mt-1"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 hidden glass rounded-full px-5 py-2 text-xs font-bold text-amber-100 border border-amber-300/40 shadow-2xl whitespace-nowrap"></div>
+
+  <script>
+    // =========================================================================
+    // 1. GROUNDED TRIP DATA (from topics/madrid_trip_2026)
+    // =========================================================================
+    const TRIP_DAYS = [
+      {
+        id: 1,
+        shortLabel: 'יום 1',
+        dateStr: '30.12.2026',
+        weekday: 'יום רביעי',
+        title: 'ממריאים למדריד וגראן ויה',
+        subtitle: 'טיסת אל על (06:10) לטרמינל 4S, מלון Room Mate Macarena, מוזיאון השעווה וארוחה ב-Barganzo',
+        emoji: '✈️',
+        colors: ['#1e3a8a', '#7c2d12', '#f59e0b'],
+        missions: [
+          {
+            id: 'd1_airport',
+            time: '02:45–06:10',
+            place: 'נתב״ג · שדה התעופה',
+            icon: '🛫',
+            prompt: 'תמונה מהשדה תעופה לפני העלייה למטוס (קפה של בוקר מוקדם או השער!)'
+          },
+          {
+            id: 'd1_hotel',
+            time: '11:30–15:00',
+            place: 'Room Mate Macarena · Gran Vía',
+            icon: '🏨',
+            prompt: 'סלפי ראשון במלון או מטיול השופינג הראשון בגראן ויה (וקרטייה אם מספיקים)'
+          },
+          {
+            id: 'd1_wax',
+            time: 'אחר הצהריים',
+            place: 'Museo de Cera · מוזיאון השעווה',
+            icon: '🗿',
+            prompt: 'הפוזה הכי מצחיקה שלכם יחד עם דמות שעווה!'
+          },
+          {
+            id: 'd1_barganzo',
+            time: '20:15 (מוזמן ל-2)',
+            place: 'Barganzo · Calle Colmenares 13',
+            icon: '🍽️',
+            prompt: 'תמונה זוגית מהארוחה המוזמנת בברגנזו או המנה המנצחת'
+          }
+        ]
+      },
+      {
+        id: 2,
+        shortLabel: 'יום 2',
+        dateStr: '31.12.2026',
+        weekday: 'יום חמישי',
+        title: 'חיות וערב השנה החדשה',
+        subtitle: 'Zoo Aquarium Madrid וסילבסטר רגוע ונעים במלון',
+        emoji: '🎆',
+        colors: ['#064e3b', '#115e59', '#f59e0b'],
+        missions: [
+          {
+            id: 'd2_zoo',
+            time: '11:00–16:00',
+            place: 'Zoo Aquarium Madrid',
+            icon: '🦁',
+            prompt: 'סלפי עם החיה הכי מגניבה בגן החיות או בתוך האקווריום'
+          },
+          {
+            id: 'd2_nye',
+            time: 'ערב סילבסטר',
+            place: 'ערב רגוע בחדר המלון',
+            icon: '🥂',
+            prompt: 'צילום של ערב השנה החדשה המושלם עם הנשנושים מהסופר והטייקאווי'
+          }
+        ]
+      },
+      {
+        id: 3,
+        shortLabel: 'יום 3',
+        dateStr: '01.01.2027',
+        weekday: 'יום שישי',
+        title: 'אדרנלין בפארק וורנר',
+        subtitle: 'פותחים את השנה החדשה עם רכבות הרים ודמויות בפארק וורנר מדריד',
+        emoji: '🎢',
+        colors: ['#4c1d95', '#be185d', '#f59e0b'],
+        missions: [
+          {
+            id: 'd3_warner_entry',
+            time: '12:00–20:00',
+            place: 'Parque Warner Madrid',
+            icon: '🎢',
+            prompt: 'תמונה משלט הכניסה לפארק וורנר או ליד רכבת ההרים הכי מטורפת'
+          },
+          {
+            id: 'd3_warner_fun',
+            time: 'במהלך היום',
+            place: 'רגע זוגי בפארק',
+            icon: '🦸',
+            prompt: 'תמונה זוגית עם דמות אהובה או אוכל כיפי של פארק'
+          }
+        ]
+      },
+      {
+        id: 4,
+        shortLabel: 'יום 4',
+        dateStr: '02.01.2027',
+        weekday: 'יום שבת',
+        title: 'ארמון, גנים ולגו',
+        subtitle: 'סיור מבחוץ בארמון המלכותי והתצפיות החינמיות מסביב + קניון La Vaguada',
+        emoji: '🏰',
+        colors: ['#7c2d12', '#9d174d', '#fbbf24'],
+        missions: [
+          {
+            id: 'd4_palace',
+            time: 'בוקר',
+            place: 'הארמון המלכותי וכיכר אוריינטה',
+            icon: '👑',
+            prompt: 'תמונה זוגית קלאסית עם הארמון המלכותי מרשים ברקע'
+          },
+          {
+            id: 'd4_gardens',
+            time: 'צהריים',
+            place: 'גני סבטיני / אלמודנה / תצפית Cornisa',
+            icon: '🌿',
+            prompt: 'התמונה הכי רומנטית מהגנים, הקתדרלה או Campo del Moro'
+          },
+          {
+            id: 'd4_lego',
+            time: 'אחר הצהריים',
+            place: 'La Vaguada · חנות LEGO',
+            icon: '🧱',
+            prompt: 'תמונה מחנות הלגו בקניון (או עם הקופסה שהכי רציתם)'
+          }
+        ]
+      },
+      {
+        id: 5,
+        shortLabel: 'יום 5',
+        dateStr: '03.01.2027',
+        weekday: 'יום ראשון',
+        title: 'שופינג בלאס רוזס',
+        subtitle: 'מטרו קו 3 (Callao → Moncloa), אוטובוס 625 ואאוטלט Las Rozas Village',
+        emoji: '🛍️',
+        colors: ['#831843', '#4338ca', '#f472b6'],
+        missions: [
+          {
+            id: 'd5_transit',
+            time: 'בדרך לאאוטלט',
+            place: 'מטרו קו 3 ואוטובוס 625',
+            icon: '🚇',
+            prompt: 'סלפי זוגי בתחנה או באוטובוס עם כרטיס ה-Abono Turístico'
+          },
+          {
+            id: 'd5_outlet',
+            time: 'יום שופינג',
+            place: 'Las Rozas Village Outlet',
+            icon: '👜',
+            prompt: 'תמונה של השלל, השקיות או האאוטפיט הכי שווה שקניתם'
+          }
+        ]
+      },
+      {
+        id: 6,
+        shortLabel: 'יום 6',
+        dateStr: '04.01.2027',
+        weekday: 'יום שני',
+        title: 'פארק השעשועים ושלל אחרון',
+        subtitle: 'Parque de Atracciones de Madrid ומשימות הקניות המיוחדות',
+        emoji: '🎡',
+        colors: ['#0f766e', '#1d4ed8', '#38bdf8'],
+        missions: [
+          {
+            id: 'd6_park',
+            time: '12:00–20:00',
+            place: 'Parque de Atracciones de Madrid',
+            icon: '🎡',
+            prompt: 'תמונה מהפארק או רגע אחרי שירדתם מהמתקן הכי מפחיד'
+          },
+          {
+            id: 'd6_loot',
+            time: 'משימת בונוס',
+            place: 'ציד אוצרות במדריד',
+            icon: '🎮',
+            prompt: 'צילום של ה-PlayStation Portal הלבן או תבלין הפופקורן White Cheddar!'
+          }
+        ]
+      },
+      {
+        id: 7,
+        shortLabel: 'יום 7',
+        dateStr: '05.01.2027',
+        weekday: 'יום שלישי',
+        title: 'סיכום וחוזרים הביתה',
+        subtitle: 'בוקר אחרון ב-Gran Vía וטיסה חזרה עם לב מלא בזכרונות',
+        emoji: '💖',
+        colors: ['#312e81', '#be123c', '#f59e0b'],
+        missions: [
+          {
+            id: 'd7_morning',
+            time: 'בוקר אחרון',
+            place: 'Gran Vía · מדריד',
+            icon: '☕',
+            prompt: 'קפה אחרון ותמונה של נוף מדריד לפני הפרידה'
+          },
+          {
+            id: 'd7_return',
+            time: 'בדרך הביתה',
+            place: 'שדה התעופה',
+            icon: '🧳',
+            prompt: 'תמונה מסכמת עם המזוודות המלאות וחיוך גדול!'
+          }
+        ]
+      }
+    ];
+
+    const CHECKLIST_ITEMS = [
+      { id: 'chk_abono', text: 'לקנות כרטיס Abono Turístico Zona T בטרמינל 4' },
+      { id: 'chk_combo', text: 'לרכוש כרטיס משולב דרך מפעל הפיס (Zoo + Parque de Atracciones)' },
+      { id: 'chk_amex', text: 'להפעיל הטבת חבר 0% עמלת מט״ח באמריקן אקספרס (+ מאסטרקארד לגיבוי)' },
+      { id: 'chk_barganzo', text: 'הזמנה מאושרת ל-Barganzo (Calle Colmenares 13, 30.12 ב-20:15)' },
+      { id: 'chk_portal', text: 'למצוא PlayStation Portal לבן (MediaMarkt / El Corte Inglés / Fnac / GAME)' },
+      { id: 'chk_popcorn', text: 'למצוא תבלין פופקורן Kernel Season’s White Cheddar' }
+    ];
+
+    const MOODS = [
+      { emoji: '😍', label: 'וואו' },
+      { emoji: '😂', label: 'מצחיק' },
+      { emoji: '🥰', label: 'רומנטי' },
+      { emoji: '🤩', label: 'אדרנלין' },
+      { emoji: '😴', label: 'עייף ומרוצה' }
+    ];
+
+    const TOTAL_MISSIONS = TRIP_DAYS.reduce((acc, d) => acc + d.missions.length, 0);
+    const STORAGE_KEY = 'madrid_memories_3d_v1';
+
+    // =========================================================================
+    // 2. APP STATE & PERSISTENCE (Safe try/catch localStorage)
+    // =========================================================================
+    let state = {
+      activeDayId: null,
+      viewMode: 'carousel', // 'carousel' | 'wall' | 'spiral'
+      isAutoRotating: true,
+      photos: {}, // missionId -> { dataUrl, caption, mood, timestamp }
+      checklist: {} // checkId -> boolean
+    };
+
+    let pendingUploadMissionId = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            state.photos = parsed.photos || {};
+            state.checklist = parsed.checklist || {};
+          }
+        }
+      } catch (e) {
+        // Ignore storage errors inside restricted sandboxes
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          photos: state.photos,
+          checklist: state.checklist
+        }));
+      } catch (e) {
+        showToast('הזיכרון בדפדפן מלא — מומלץ ללחוץ על גיבוי (JSON) כדי לשמור!', 4000);
+      }
+    }
+
+    loadState();
+
+    // =========================================================================
+    // 3. HELPER UTILITIES
+    // =========================================================================
+    let toastTimer = null;
+    function showToast(msg, duration = 2600) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden', 'toast-enter');
+      void el.offsetWidth;
+      el.classList.add('toast-enter');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), duration);
+    }
+
+    function fireConfetti(big = false) {
+      if (typeof confetti !== 'function') return;
+      confetti({
+        particleCount: big ? 110 : 45,
+        spread: big ? 95 : 65,
+        origin: { y: 0.65 },
+        colors: ['#f5b942', '#f472b6', '#ffffff', '#38bdf8']
+      });
+    }
+
+    function getDayProgress(day) {
+      const done = day.missions.filter(m => Boolean(state.photos[m.id]?.dataUrl)).length;
+      return { done, total: day.missions.length, complete: done === day.missions.length };
+    }
+
+    function getTotalProgress() {
+      let done = 0;
+      let daysDone = 0;
+      TRIP_DAYS.forEach(d => {
+        const p = getDayProgress(d);
+        done += p.done;
+        if (p.complete) daysDone++;
+      });
+      return { done, total: TOTAL_MISSIONS, daysDone };
+    }
+
+    function compressImage(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = reject;
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = reject;
+          img.onload = () => {
+            const maxDim = 820;
+            let { width, height } = img;
+            if (width > maxDim || height > maxDim) {
+              if (width > height) {
+                height = Math.round((height * maxDim) / width);
+                width = maxDim;
+              } else {
+                width = Math.round((width * maxDim) / height);
+                height = maxDim;
+              }
+            }
+            const c = document.createElement('canvas');
+            c.width = width;
+            c.height = height;
+            const ctx = c.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            resolve(c.toDataURL('image/jpeg', 0.74));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function loadImageObj(src) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = src;
+      });
+    }
+
+    // =========================================================================
+    // 4. THREE.JS 3D SCENE (Interactive Polaroid Gallery)
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 120);
+    camera.position.set(0, 1.5, 13.5);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    container.appendChild(renderer.domElement);
+
+    // Lighting — warm Madrid golden hour studio rig
+    const ambientLight = new THREE.AmbientLight(0xfff1dc, 0.85);
+    scene.add(ambientLight);
+
+    const keyLight = new THREE.DirectionalLight(0xffd27d, 1.15);
+    keyLight.position.set(6, 10, 9);
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0xf472b6, 0.65);
+    rimLight.position.set(-8, 4, -7);
+    scene.add(rimLight);
+
+    const centerPointLight = new THREE.PointLight(0xf5b942, 1.4, 18);
+    centerPointLight.position.set(0, 0.6, 0);
+    scene.add(centerPointLight);
+
+    // World root group for smooth orbit rotation
+    const worldGroup = new THREE.Group();
+    scene.add(worldGroup);
+
+    // Golden floor ring + ticks
+    const ringGeo = new THREE.TorusGeometry(5.6, 0.032, 16, 120);
+    const ringMat = new THREE.MeshStandardMaterial({
+      color: 0xf5b942,
+      metalness: 0.85,
+      roughness: 0.2,
+      emissive: 0x7c3e08,
+      emissiveIntensity: 0.4
+    });
+    const floorRing = new THREE.Mesh(ringGeo, ringMat);
+    floorRing.rotation.x = Math.PI / 2;
+    floorRing.position.y = -2.15;
+    worldGroup.add(floorRing);
+
+    const innerRingGeo = new THREE.TorusGeometry(2.05, 0.02, 12, 80);
+    const innerRingMat = new THREE.MeshBasicMaterial({ color: 0xf472b6, transparent: true, opacity: 0.45 });
+    const innerRing = new THREE.Mesh(innerRingGeo, innerRingMat);
+    innerRing.rotation.x = Math.PI / 2;
+    innerRing.position.y = -2.15;
+    worldGroup.add(innerRing);
+
+    // Centerpiece: Sculptural 3D Golden Madrid Compass Star
+    const coreGroup = new THREE.Group();
+    const coreMat = new THREE.MeshStandardMaterial({
+      color: 0xf5b942,
+      metalness: 0.9,
+      roughness: 0.16,
+      emissive: 0xb45309,
+      emissiveIntensity: 0.35
+    });
+    const coreOcta = new THREE.Mesh(new THREE.OctahedronGeometry(0.95, 0), coreMat);
+    coreOcta.scale.set(0.85, 1.35, 0.85);
+    coreGroup.add(coreOcta);
+
+    const coreHaloGeo = new THREE.TorusGeometry(1.45, 0.035, 16, 64);
+    const coreHaloMat = new THREE.MeshStandardMaterial({
+      color: 0xf472b6,
+      metalness: 0.6,
+      roughness: 0.25,
+      emissive: 0x9d174d,
+      emissiveIntensity: 0.45
+    });
+    const coreHalo1 = new THREE.Mesh(coreHaloGeo, coreHaloMat);
+    coreHalo1.rotation.x = Math.PI / 3;
+    coreGroup.add(coreHalo1);
+
+    const coreHalo2 = new THREE.Mesh(coreHaloGeo, coreMat);
+    coreHalo2.rotation.y = Math.PI / 4;
+    coreHalo2.scale.setScalar(0.82);
+    coreGroup.add(coreHalo2);
+
+    coreGroup.position.y = 0.2;
+    worldGroup.add(coreGroup);
+
+    // Floating Golden Dust / Bokeh Particles
+    const particleCount = 160;
+    const pPositions = new Float32Array(particleCount * 3);
+    for (let i = 0; i < particleCount; i++) {
+      const r = 4.5 + Math.random() * 14;
+      const theta = Math.random() * Math.PI * 2;
+      const y = (Math.random() - 0.45) * 10;
+      pPositions[i * 3] = Math.cos(theta) * r;
+      pPositions[i * 3 + 1] = y;
+      pPositions[i * 3 + 2] = Math.sin(theta) * r;
+    }
+    const particleGeo = new THREE.BufferGeometry();
+    particleGeo.setAttribute('position', new THREE.BufferAttribute(pPositions, 3));
+    const particleMat = new THREE.PointsMaterial({
+      color: 0xffe4a3,
+      size: 0.09,
+      transparent: true,
+      opacity: 0.65,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const particles = new THREE.Points(particleGeo, particleMat);
+    scene.add(particles);
+
+    // Create Polaroid 3D Card Textures
+    function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
+      const words = text.split(' ');
+      let line = '';
+      let currY = y;
+      for (let i = 0; i < words.length; i++) {
+        const testLine = line + words[i] + ' ';
+        const metrics = ctx.measureText(testLine);
+        if (metrics.width > maxWidth && i > 0) {
+          ctx.fillText(line.trim(), x, currY);
+          line = words[i] + ' ';
+          currY += lineHeight;
+        } else {
+          line = testLine;
+        }
+      }
+      if (line.trim()) ctx.fillText(line.trim(), x, currY);
+    }
+
+    function drawCoverImage(ctx, img, x, y, w, h) {
+      const ir = img.width / img.height;
+      const br = w / h;
+      let sx, sy, sw, sh;
+      if (ir > br) {
+        sh = img.height;
+        sw = img.height * br;
+        sx = (img.width - sw) / 2;
+        sy = 0;
+      } else {
+        sw = img.width;
+        sh = img.width / br;
+        sx = 0;
+        sy = (img.height - sh) / 2;
+      }
+      ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+    }
+
+    async function renderCardCanvas(canvas, day) {
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width;  // 512
+      const H = canvas.height; // 620
+
+      // Polaroid Paper Base
+      const paperGrad = ctx.createLinearGradient(0, 0, 0, H);
+      paperGrad.addColorStop(0, '#fffaf2');
+      paperGrad.addColorStop(1, '#f6e8d5');
+      ctx.fillStyle = paperGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      const { done, total, complete } = getDayProgress(day);
+      const uploadedList = day.missions
+        .map(m => ({ mission: m, data: state.photos[m.id] }))
+        .filter(item => Boolean(item.data?.dataUrl));
+
+      // Subtle golden border if day is complete
+      if (complete) {
+        ctx.strokeStyle = '#f5b942';
+        ctx.lineWidth = 14;
+        ctx.strokeRect(7, 7, W - 14, H - 14);
+      }
+
+      // Photo Window bounds
+      const px = 28;
+      const py = 28;
+      const pw = W - 56; // 456
+      const ph = 436;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(px, py, pw, ph);
+      ctx.clip();
+
+      if (uploadedList.length === 0) {
+        // Rich illustrated placeholder postcard
+        const bg = ctx.createLinearGradient(px, py, px + pw, py + ph);
+        bg.addColorStop(0, day.colors[0]);
+        bg.addColorStop(0.55, day.colors[1]);
+        bg.addColorStop(1, day.colors[2]);
+        ctx.fillStyle = bg;
+        ctx.fillRect(px, py, pw, ph);
+
+        // Soft glowing circles
+        ctx.fillStyle = 'rgba(255,255,255,0.12)';
+        ctx.beginPath();
+        ctx.arc(px + pw * 0.2, py + ph * 0.25, 110, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(px + pw * 0.85, py + ph * 0.78, 130, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Day Emoji
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '128px system-ui, "Apple Color Emoji", "Segoe UI Emoji"';
+        ctx.fillText(day.emoji, W / 2, py + 155);
+
+        // Dashed photo prompt pill
+        ctx.fillStyle = 'rgba(20, 12, 32, 0.42)';
+        ctx.fillRect(px + 34, py + 280, pw - 68, 115);
+        ctx.strokeStyle = 'rgba(255, 224, 138, 0.65)';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([10, 8]);
+        ctx.strokeRect(px + 34, py + 280, pw - 68, 115);
+        ctx.setLineDash([]);
+
+        ctx.direction = 'rtl';
+        ctx.fillStyle = '#ffe8a3';
+        ctx.font = '700 26px Heebo, system-ui, sans-serif';
+        ctx.fillText('לחצו להעלאת תמונה', W / 2, py + 322);
+
+        ctx.fillStyle = 'rgba(255, 248, 240, 0.9)';
+        ctx.font = '500 20px Heebo, system-ui, sans-serif';
+        ctx.fillText(day.missions[0].place.slice(0, 28), W / 2, py + 362);
+      } else {
+        // Draw real uploaded photo(s) as smart collage!
+        const imgs = [];
+        for (const item of uploadedList.slice(0, 4)) {
+          try {
+            imgs.push(await loadImageObj(item.data.dataUrl));
+          } catch (e) {}
+        }
+        ctx.fillStyle = '#1b132a';
+        ctx.fillRect(px, py, pw, ph);
+
+        const gap = 6;
+        if (imgs.length === 1) {
+          drawCoverImage(ctx, imgs[0], px, py, pw, ph);
+        } else if (imgs.length === 2) {
+          const hw = (pw - gap) / 2;
+          drawCoverImage(ctx, imgs[0], px, py, hw, ph);
+          drawCoverImage(ctx, imgs[1], px + hw + gap, py, hw, ph);
+        } else if (imgs.length === 3) {
+          const hh = (ph - gap) / 2;
+          const hw = (pw - gap) / 2;
+          drawCoverImage(ctx, imgs[0], px, py, pw, hh);
+          drawCoverImage(ctx, imgs[1], px, py + hh + gap, hw, hh);
+          drawCoverImage(ctx, imgs[2], px + hw + gap, py + hh + gap, hw, hh);
+        } else if (imgs.length >= 4) {
+          const hw = (pw - gap) / 2;
+          const hh = (ph - gap) / 2;
+          drawCoverImage(ctx, imgs[0], px, py, hw, hh);
+          drawCoverImage(ctx, imgs[1], px + hw + gap, py, hw, hh);
+          drawCoverImage(ctx, imgs[2], px, py + hh + gap, hw, hh);
+          drawCoverImage(ctx, imgs[3], px + hw + gap, py + hh + gap, hw, hh);
+        }
+      }
+      ctx.restore();
+
+      // Top corner badges over photo window
+      ctx.direction = 'rtl';
+      ctx.fillStyle = 'rgba(20, 14, 34, 0.72)';
+      ctx.fillRect(px + pw - 118, py + 16, 102, 42);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#ffd670';
+      ctx.font = '800 22px Heebo, system-ui, sans-serif';
+      ctx.fillText(`יום ${day.id}`, px + pw - 67, py + 37);
+
+      // Status pill top-left
+      ctx.fillStyle = complete ? 'rgba(16, 185, 129, 0.92)' : 'rgba(20, 14, 34, 0.72)';
+      ctx.fillRect(px + 16, py + 16, 98, 42);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 20px Heebo, system-ui, sans-serif';
+      ctx.fillText(complete ? 'הושלם ✓' : `${done}/${total}`, px + 65, py + 37);
+
+      // Bottom Polaroid Caption Area
+      ctx.direction = 'rtl';
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#241430';
+      ctx.font = '800 29px Heebo, system-ui, sans-serif';
+      ctx.fillText(day.title, W - 32, 512);
+
+      ctx.fillStyle = '#7c5362';
+      ctx.font = '600 21px Heebo, system-ui, sans-serif';
+      ctx.fillText(`${day.weekday} · ${day.dateStr}`, W - 32, 552);
+
+      // Hearts / Madrid signature
+      ctx.textAlign = 'left';
+      ctx.fillStyle = complete ? '#e11d48' : '#d4a373';
+      ctx.font = '28px system-ui, "Apple Color Emoji", "Segoe UI Emoji"';
+      ctx.fillText(complete ? '❤️' : '📍', 34, 550);
+
+      // Small gold progress bar inside polaroid bottom
+      const barX = 32;
+      const barY = 582;
+      const barW = W - 64;
+      ctx.fillStyle = 'rgba(36, 20, 48, 0.12)';
+      ctx.fillRect(barX, barY, barW, 10);
+      if (done > 0) {
+        ctx.fillStyle = complete ? '#10b981' : '#f59e0b';
+        ctx.fillRect(barX + barW * (1 - done / total), barY, barW * (done / total), 10);
+      }
+    }
+
+    // Back side texture for Polaroid cards
+    function createBackTexture(day) {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 620;
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 512, 620);
+      g.addColorStop(0, '#2a183a');
+      g.addColorStop(1, '#150d21');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 512, 620);
+      ctx.strokeStyle = 'rgba(245,185,66,0.45)';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(24, 24, 464, 572);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '96px system-ui, "Apple Color Emoji", "Segoe UI Emoji"';
+      ctx.fillText(day.emoji, 256, 255);
+      ctx.direction = 'rtl';
+      ctx.fillStyle = '#ffe08a';
+      ctx.font = '800 38px Heebo, system-ui, sans-serif';
+      ctx.fillText(`מדריד · יום ${day.id}`, 256, 360);
+      ctx.fillStyle = 'rgba(255,248,240,0.7)';
+      ctx.font = '500 24px Heebo, system-ui, sans-serif';
+      ctx.fillText(day.dateStr, 256, 410);
+      const tex = new THREE.CanvasTexture(c);
+      tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    }
+
+    // Create 7 3D Polaroid Meshes
+    const cardObjects = [];
+    const clickableMeshes = [];
+
+    const sideMat = new THREE.MeshStandardMaterial({
+      color: 0xe6d5c3,
+      roughness: 0.45,
+      metalness: 0.08
+    });
+
+    TRIP_DAYS.forEach((day, index) => {
+      const group = new THREE.Group();
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 620;
+      const frontTex = new THREE.CanvasTexture(canvas);
+      frontTex.encoding = THREE.sRGBEncoding;
+      frontTex.anisotropy = 4;
+
+      const frontMat = new THREE.MeshStandardMaterial({
+        map: frontTex,
+        roughness: 0.58,
+        metalness: 0.02
+      });
+
+      const backMat = new THREE.MeshStandardMaterial({
+        map: createBackTexture(day),
+        roughness: 0.5,
+        metalness: 0.25
+      });
+
+      const materials = [sideMat, sideMat, sideMat, sideMat, frontMat, backMat];
+      const boxGeo = new THREE.BoxGeometry(2.65, 3.22, 0.14);
+      const mesh = new THREE.Mesh(boxGeo, materials);
+      mesh.userData = { dayId: day.id };
+      group.add(mesh);
+      clickableMeshes.push(mesh);
+
+      // Subtle glowing halo frame around active/completed cards
+      const glowGeo = new THREE.PlaneGeometry(2.92, 3.5);
+      const glowMat = new THREE.MeshBasicMaterial({
+        color: 0xf5b942,
+        transparent: true,
+        opacity: 0,
+        side: THREE.DoubleSide
+      });
+      const glowMesh = new THREE.Mesh(glowGeo, glowMat);
+      glowMesh.position.z = -0.09;
+      group.add(glowMesh);
+
+      worldGroup.add(group);
+
+      const cardObj = {
+        day,
+        index,
+        group,
+        mesh,
+        glowMesh,
+        canvas,
+        frontTex,
+        targetPos: new THREE.Vector3(),
+        targetRot: new THREE.Euler(),
+        floatOffset: index * 0.9
+      };
+      cardObjects.push(cardObj);
+
+      // Initial render
+      renderCardCanvas(canvas, day).then(() => {
+        frontTex.needsUpdate = true;
+      });
+    });
+
+    function computeLayoutTargets() {
+      const count = cardObjects.length;
+      if (state.viewMode === 'carousel') {
+        const radius = 5.6;
+        floorRing.visible = true;
+        innerRing.visible = true;
+        coreGroup.visible = true;
+        cardObjects.forEach((c, i) => {
+          const angle = (i / count) * Math.PI * 2;
+          c.targetPos.set(Math.sin(angle) * radius, 0.15, Math.cos(angle) * radius);
+          c.targetRot.set(0, angle, 0);
+        });
+      } else if (state.viewMode === 'wall') {
+        floorRing.visible = false;
+        innerRing.visible = false;
+        coreGroup.visible = false;
+        cardObjects.forEach((c, i) => {
+          if (i < 4) {
+            const x = (1.5 - i) * 3.15;
+            c.targetPos.set(x, 1.85, -Math.abs(x) * 0.12);
+            c.targetRot.set(0, -x * 0.05, 0);
+          } else {
+            const j = i - 4;
+            const x = (1 - j) * 3.3;
+            c.targetPos.set(x, -1.75, -Math.abs(x) * 0.12 + 0.35);
+            c.targetRot.set(0, -x * 0.05, 0);
+          }
+        });
+      } else if (state.viewMode === 'spiral') {
+        floorRing.visible = true;
+        innerRing.visible = true;
+        coreGroup.visible = true;
+        cardObjects.forEach((c, i) => {
+          const angle = i * 0.95;
+          const r = 4.65;
+          const y = (i - 3) * 0.92;
+          c.targetPos.set(Math.sin(angle) * r, y, Math.cos(angle) * r);
+          c.targetRot.set(0, angle, 0);
+        });
+      }
+    }
+
+    computeLayoutTargets();
+    // Snap cards immediately to their initial 3D carousel ring positions
+    cardObjects.forEach(c => {
+      c.group.position.copy(c.targetPos);
+      c.group.rotation.copy(c.targetRot);
+    });
+
+    // Smooth Orbit & Camera Targets
+    let targetWorldRotY = 0;
+    let currentWorldRotY = 0;
+    let targetCamY = 1.15;
+    let targetCamZ = window.innerWidth < 640 ? 15.8 : 12.8;
+    let currentCamZ = targetCamZ;
+    let targetCamX = 0;
+
+    function focusCameraOnDay(dayId) {
+      const card = cardObjects.find(c => c.day.id === dayId);
+      if (!card) return;
+      state.isAutoRotating = false;
+      updateRotateIcon();
+
+      if (state.viewMode === 'carousel' || state.viewMode === 'spiral') {
+        const angle = Math.atan2(card.targetPos.x, card.targetPos.z);
+        // shortest rotation path
+        let desired = -angle;
+        let diff = desired - targetWorldRotY;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        targetWorldRotY += diff;
+        targetCamY = card.targetPos.y + 0.4;
+        targetCamZ = window.innerWidth < 768 ? 11.8 : 10.6;
+        targetCamX = window.innerWidth < 768 ? 0 : -1.5; // shift slightly so drawer on left doesn't cover card
+      } else {
+        targetWorldRotY = 0;
+        targetCamY = card.targetPos.y;
+        targetCamZ = window.innerWidth < 768 ? 10.5 : 8.8;
+        targetCamX = card.targetPos.x + (window.innerWidth < 768 ? 0 : -1.2);
+      }
+    }
+
+    function resetCamera() {
+      targetWorldRotY = 0;
+      targetCamX = 0;
+      targetCamY = state.viewMode === 'wall' ? 0.1 : 1.15;
+      targetCamZ = window.innerWidth < 640 ? 15.8 : (state.viewMode === 'wall' ? 13.5 : 12.8);
+    }
+
+    // Pointer Interaction (Drag to rotate, Click to select card)
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let isDragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let lastPointerX = 0;
+    let dragMoved = false;
+
+    container.addEventListener('pointerdown', (e) => {
+      isDragging = true;
+      dragMoved = false;
+      dragStartX = e.clientX;
+      dragStartY = e.clientY;
+      lastPointerX = e.clientX;
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - lastPointerX;
+      lastPointerX = e.clientX;
+      if (Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY) > 6) {
+        dragMoved = true;
+      }
+      if (dragMoved) {
+        state.isAutoRotating = false;
+        updateRotateIcon();
+        targetWorldRotY += dx * 0.0068;
+      }
+    });
+
+    window.addEventListener('pointerup', (e) => {
+      if (!isDragging) return;
+      isDragging = false;
+      if (!dragMoved) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+        const hits = raycaster.intersectObjects(clickableMeshes, false);
+        if (hits.length > 0) {
+          const dayId = hits[0].object.userData.dayId;
+          if (dayId) openDayDrawer(dayId);
+        }
+      }
+    });
+
+    container.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      targetCamZ = Math.min(20, Math.max(7.2, targetCamZ + e.deltaY * 0.01));
+    }, { passive: false });
+
+    // Animation Loop
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+
+      if (state.isAutoRotating && !isDragging && state.viewMode !== 'wall') {
+        targetWorldRotY += 0.0018;
+      }
+
+      currentWorldRotY += (targetWorldRotY - currentWorldRotY) * 0.07;
+      worldGroup.rotation.y = currentWorldRotY;
+
+      currentCamZ += (targetCamZ - currentCamZ) * 0.07;
+      camera.position.x += (targetCamX - camera.position.x) * 0.07;
+      camera.position.y += (targetCamY - camera.position.y) * 0.07;
+      camera.position.z = currentCamZ;
+      camera.lookAt(camera.position.x * 0.65, camera.position.y * 0.25, 0);
+
+      // Animate centerpiece
+      if (coreGroup.visible) {
+        coreOcta.rotation.y = t * 0.55;
+        coreOcta.position.y = Math.sin(t * 1.4) * 0.14;
+        coreHalo1.rotation.z = t * 0.4;
+        coreHalo2.rotation.x = -t * 0.35;
+      }
+
+      // Gently drift particles
+      particles.rotation.y = t * 0.03;
+
+      // Update Polaroid Cards
+      cardObjects.forEach(c => {
+        const floatY = Math.sin(t * 1.3 + c.floatOffset) * 0.11;
+        c.group.position.x += (c.targetPos.x - c.group.position.x) * 0.08;
+        c.group.position.y += (c.targetPos.y + floatY - c.group.position.y) * 0.08;
+        c.group.position.z += (c.targetPos.z - c.group.position.z) * 0.08;
+
+        c.group.rotation.y += (c.targetRot.y - c.group.rotation.y) * 0.08;
+
+        const isActive = state.activeDayId === c.day.id;
+        const { complete } = getDayProgress(c.day);
+        const targetScale = isActive ? 1.13 : 1.0;
+        const s = c.mesh.scale.x + (targetScale - c.mesh.scale.x) * 0.1;
+        c.mesh.scale.setScalar(s);
+        c.glowMesh.scale.setScalar(s);
+
+        const targetOpacity = isActive ? 0.48 : (complete ? 0.22 : 0);
+        c.glowMesh.material.opacity += (targetOpacity - c.glowMesh.material.opacity) * 0.1;
+        c.glowMesh.material.color.setHex(complete && !isActive ? 0x10b981 : 0xf5b942);
+      });
+
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    function refreshDayTexture(dayId) {
+      const c = cardObjects.find(obj => obj.day.id === dayId);
+      if (!c) return;
+      renderCardCanvas(c.canvas, c.day).then(() => {
+        c.frontTex.needsUpdate = true;
+      });
+    }
+
+    // =========================================================================
+    // 5. UI RENDERING & INTERACTIONS
+    // =========================================================================
+    function updateRotateIcon() {
+      const btn = document.getElementById('btn-rotate');
+      if (state.isAutoRotating) {
+        btn.classList.add('ring-2', 'ring-amber-400/60');
+      } else {
+        btn.classList.remove('ring-2', 'ring-amber-400/60');
+      }
+    }
+
+    function renderProgress() {
+      const { done, total, daysDone } = getTotalProgress();
+      const pct = total ? Math.round((done / total) * 100) : 0;
+
+      document.getElementById('header-progress-text').textContent = `${done} / ${total} תמונות הועלו`;
+      document.getElementById('header-progress-bar').style.width = `${pct}%`;
+      document.getElementById('header-days-done').textContent = `${daysDone}/7 ימים`;
+
+      document.getElementById('mobile-progress-text').textContent = `${done} / ${total} תמונות`;
+      document.getElementById('mobile-progress-bar').style.width = `${pct}%`;
+
+      const chkDone = CHECKLIST_ITEMS.filter(i => state.checklist[i.id]).length;
+      document.getElementById('checklist-badge').textContent = `${chkDone}/${CHECKLIST_ITEMS.length}`;
+    }
+
+    function renderDayStrip() {
+      const strip = document.getElementById('day-strip');
+      strip.innerHTML = TRIP_DAYS.map(day => {
+        const { done, total, complete } = getDayProgress(day);
+        const isActive = state.activeDayId === day.id;
+        return `
+          <button
+            data-day-id="${day.id}"
+            class="day-pill ${isActive ? 'active' : 'bg-white/5 text-amber-50 hover:bg-white/15 border-white/10'} border rounded-xl px-3 py-1.5 flex items-center gap-2 shrink-0 text-right"
+          >
+            <span class="text-base leading-none">${day.emoji}</span>
+            <div class="leading-tight">
+              <div class="text-xs font-extrabold whitespace-nowrap">${day.shortLabel}</div>
+              <div class="text-[10px] ${isActive ? 'text-slate-900/80' : (complete ? 'text-emerald-300' : 'text-amber-100/65')} font-bold">
+                ${complete ? 'הושלם ✓' : `${done}/${total}`}
+              </div>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      strip.querySelectorAll('button[data-day-id]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          openDayDrawer(Number(btn.dataset.dayId));
+        });
+      });
+    }
+
+    function openDayDrawer(dayId) {
+      state.activeDayId = dayId;
+      renderDayStrip();
+      renderDrawer();
+      focusCameraOnDay(dayId);
+
+      const drawer = document.getElementById('day-drawer');
+      drawer.classList.remove('drawer-closed-desktop');
+      drawer.classList.add('drawer-open');
+    }
+
+    function closeDayDrawer() {
+      state.activeDayId = null;
+      const drawer = document.getElementById('day-drawer');
+      drawer.classList.add('drawer-closed-desktop');
+      drawer.classList.remove('drawer-open');
+      renderDayStrip();
+      resetCamera();
+    }
+
+    function renderDrawer() {
+      const day = TRIP_DAYS.find(d => d.id === state.activeDayId);
+      if (!day) return;
+
+      document.getElementById('drawer-day-badge').textContent = `יום ${day.id}`;
+      document.getElementById('drawer-date').textContent = `${day.weekday} · ${day.dateStr}`;
+      document.getElementById('drawer-title').textContent = `${day.emoji} ${day.title}`;
+      document.getElementById('drawer-subtitle').textContent = day.subtitle;
+
+      const { done, total } = getDayProgress(day);
+      document.getElementById('drawer-progress-label').textContent = `${done}/${total} תמונות`;
+      document.getElementById('drawer-progress-bar').style.width = `${Math.round((done / total) * 100)}%`;
+
+      const containerEl = document.getElementById('missions-container');
+      containerEl.innerHTML = day.missions.map(mission => {
+        const entry = state.photos[mission.id];
+        const hasPhoto = Boolean(entry?.dataUrl);
+        return `
+          <div class="rounded-2xl p-3.5 ${hasPhoto ? 'bg-emerald-500/10 border-emerald-400/35' : 'bg-white/5 border-white/10'} border transition space-y-2.5" data-mission-card="${mission.id}">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 text-[11px] font-bold ${hasPhoto ? 'text-emerald-300' : 'text-amber-300'}">
+                  <span>${mission.icon}</span>
+                  <span class="truncate">${mission.place}</span>
+                </div>
+                <p class="text-[11px] text-amber-100/60 mt-0.5">${mission.time}</p>
+              </div>
+              ${hasPhoto
+                ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-400/20 text-emerald-200 shrink-0">צולם ✓</span>`
+                : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-400/15 text-amber-200/80 shrink-0">ממתין</span>`
+              }
+            </div>
+
+            <p class="text-xs text-white/95 font-medium leading-relaxed">${mission.prompt}</p>
+
+            ${hasPhoto ? `
+              <div class="relative group rounded-xl overflow-hidden border border-white/15 bg-black/40">
+                <img
+                  src="${entry.dataUrl}"
+                  alt="${mission.place}"
+                  class="w-full h-44 object-cover cursor-pointer transition group-hover:scale-[1.02]"
+                  data-action="lightbox"
+                  data-mission-id="${mission.id}"
+                />
+                <div class="absolute bottom-2 left-2 flex gap-1.5">
+                  <button
+                    data-action="upload"
+                    data-mission-id="${mission.id}"
+                    class="px-2.5 py-1 rounded-lg bg-black/65 hover:bg-black/85 text-[11px] font-bold text-amber-200 backdrop-blur-sm transition"
+                  >החלף תמונה</button>
+                  <button
+                    data-action="delete"
+                    data-mission-id="${mission.id}"
+                    class="px-2 py-1 rounded-lg bg-rose-500/80 hover:bg-rose-600 text-[11px] font-bold text-white backdrop-blur-sm transition"
+                    title="מחק תמונה"
+                  >מחק</button>
+                </div>
+              </div>
+
+              <!-- Caption & Mood -->
+              <textarea
+                data-action="caption"
+                data-mission-id="${mission.id}"
+                rows="2"
+                placeholder="כתבו זיכרון קצר מהרגע הזה..."
+                class="w-full rounded-xl bg-black/30 border border-white/10 focus:border-amber-400/60 focus:outline-none px-3 py-2 text-xs text-white placeholder:text-white/40 resize-none"
+              >${entry.caption || ''}</textarea>
+
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-[11px] text-amber-100/60 font-medium">מצב רוח:</span>
+                <div class="flex items-center gap-1">
+                  ${MOODS.map(m => `
+                    <button
+                      data-action="mood"
+                      data-mission-id="${mission.id}"
+                      data-mood="${m.emoji}"
+                      title="${m.label}"
+                      class="w-7 h-7 rounded-lg text-sm flex items-center justify-center transition ${entry.mood === m.emoji ? 'bg-amber-400/35 ring-1 ring-amber-300 scale-110' : 'bg-white/5 hover:bg-white/15 opacity-70 hover:opacity-100'}"
+                    >${m.emoji}</button>
+                  `).join('')}
+                </div>
+              </div>
+            ` : `
+              <button
+                data-action="upload"
+                data-mission-id="${mission.id}"
+                class="dropzone w-full rounded-xl border-2 border-dashed border-amber-300/35 bg-white/5 hover:bg-amber-400/10 hover:border-amber-300/70 transition py-5 px-3 flex flex-col items-center justify-center gap-1.5 text-center"
+              >
+                <span class="w-9 h-9 rounded-full bg-amber-400/20 text-amber-200 flex items-center justify-center">
+                  <i data-lucide="camera" class="w-5 h-5"></i>
+                </span>
+                <span class="text-xs font-bold text-amber-100">לחצו להעלאת תמונה מהגלריה או מצלמה</span>
+                <span class="text-[10px] text-amber-100/50">או גררו תמונה לכאן</span>
+              </button>
+            `}
+          </div>
+        `;
+      }).join('');
+
+      if (window.lucide) lucide.createIcons();
+
+      // Bind actions inside drawer
+      containerEl.querySelectorAll('[data-action="upload"]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          pendingUploadMissionId = btn.dataset.missionId;
+          const fileInput = document.getElementById('global-file-input');
+          fileInput.value = '';
+          fileInput.click();
+        });
+      });
+
+      containerEl.querySelectorAll('[data-action="delete"]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const mid = btn.dataset.missionId;
+          delete state.photos[mid];
+          saveState();
+          refreshDayTexture(day.id);
+          renderProgress();
+          renderDayStrip();
+          renderDrawer();
+          showToast('התמונה הוסרה מהזיכרון');
+        });
+      });
+
+      containerEl.querySelectorAll('[data-action="lightbox"]').forEach(img => {
+        img.addEventListener('click', () => {
+          const mid = img.dataset.missionId;
+          const mission = day.missions.find(m => m.id === mid);
+          const entry = state.photos[mid];
+          if (!entry) return;
+          document.getElementById('lightbox-img').src = entry.dataUrl;
+          document.getElementById('lightbox-title').textContent = `${day.shortLabel} · ${mission.place}`;
+          document.getElementById('lightbox-caption').textContent = entry.caption || mission.prompt;
+          const lb = document.getElementById('lightbox-modal');
+          lb.classList.remove('hidden');
+          lb.classList.add('flex');
+        });
+      });
+
+      containerEl.querySelectorAll('[data-action="caption"]').forEach(ta => {
+        ta.addEventListener('input', () => {
+          const mid = ta.dataset.missionId;
+          if (state.photos[mid]) {
+            state.photos[mid].caption = ta.value;
+            saveState();
+          }
+        });
+      });
+
+      containerEl.querySelectorAll('[data-action="mood"]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const mid = btn.dataset.missionId;
+          if (state.photos[mid]) {
+            state.photos[mid].mood = btn.dataset.mood;
+            saveState();
+            renderDrawer();
+          }
+        });
+      });
+
+      // Drag & drop directly onto mission card
+      containerEl.querySelectorAll('[data-mission-card]').forEach(cardEl => {
+        const mid = cardEl.dataset.missionCard;
+        cardEl.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          cardEl.classList.add('dropzone-active');
+        });
+        cardEl.addEventListener('dragleave', () => {
+          cardEl.classList.remove('dropzone-active');
+        });
+        cardEl.addEventListener('drop', async (e) => {
+          e.preventDefault();
+          cardEl.classList.remove('dropzone-active');
+          const file = e.dataTransfer?.files?.[0];
+          if (file && file.type.startsWith('image/')) {
+            await handlePhotoFile(mid, file);
+          }
+        });
+      });
+    }
+
+    async function handlePhotoFile(missionId, file) {
+      try {
+        showToast('מעלה את התמונה לגלריה התלת־מימדית...');
+        const dataUrl = await compressImage(file);
+        const existing = state.photos[missionId] || {};
+        state.photos[missionId] = {
+          dataUrl,
+          caption: existing.caption || '',
+          mood: existing.mood || '😍',
+          timestamp: Date.now()
+        };
+        saveState();
+
+        const day = TRIP_DAYS.find(d => d.missions.some(m => m.id === missionId));
+        if (day) {
+          refreshDayTexture(day.id);
+          const { complete } = getDayProgress(day);
+          fireConfetti(complete);
+          showToast(complete ? `כל הכבוד! השלמתם את כל ${day.shortLabel}! 🎉` : 'התמונה נוספה לכרטיס ה-3D! ✨');
+        }
+        renderProgress();
+        renderDayStrip();
+        renderDrawer();
+      } catch (e) {
+        showToast('לא הצלחנו לקרוא את התמונה, נסו קובץ אחר.');
+      }
+    }
+
+    document.getElementById('global-file-input').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (file && pendingUploadMissionId) {
+        await handlePhotoFile(pendingUploadMissionId, file);
+      }
+      pendingUploadMissionId = null;
+    });
+
+    // Checklist Modal
+    function renderChecklist() {
+      const el = document.getElementById('checklist-items');
+      el.innerHTML = CHECKLIST_ITEMS.map(item => {
+        const checked = Boolean(state.checklist[item.id]);
+        return `
+          <label class="flex items-start gap-3 p-3 rounded-2xl cursor-pointer transition border ${checked ? 'bg-emerald-500/15 border-emerald-400/35' : 'bg-white/5 border-white/10 hover:bg-white/10'}">
+            <input type="checkbox" data-chk-id="${item.id}" ${checked ? 'checked' : ''} class="mt-0.5 w-4 h-4 accent-amber-400 rounded shrink-0" />
+            <span class="text-xs font-medium leading-relaxed ${checked ? 'line-through text-emerald-100/70' : 'text-amber-50'}">${item.text}</span>
+          </label>
+        `;
+      }).join('');
+
+      el.querySelectorAll('input[data-chk-id]').forEach(inp => {
+        inp.addEventListener('change', () => {
+          state.checklist[inp.dataset.chkId] = inp.checked;
+          saveState();
+          renderChecklist();
+          renderProgress();
+          if (inp.checked) fireConfetti(false);
+        });
+      });
+    }
+
+    // Bind Top Controls
+    document.getElementById('btn-close-drawer').addEventListener('click', closeDayDrawer);
+    document.getElementById('btn-prev-day').addEventListener('click', () => {
+      const prev = state.activeDayId > 1 ? state.activeDayId - 1 : TRIP_DAYS.length;
+      openDayDrawer(prev);
+    });
+    document.getElementById('btn-next-day').addEventListener('click', () => {
+      const next = state.activeDayId < TRIP_DAYS.length ? state.activeDayId + 1 : 1;
+      openDayDrawer(next);
+    });
+
+    document.getElementById('btn-rotate').addEventListener('click', () => {
+      state.isAutoRotating = !state.isAutoRotating;
+      updateRotateIcon();
+      showToast(state.isAutoRotating ? 'סיבוב אוטומטי פעיל' : 'סיבוב אוטומטי מושהה');
+    });
+
+    document.getElementById('btn-reset-cam').addEventListener('click', () => {
+      resetCamera();
+      showToast('זווית המצלמה אופסה');
+    });
+
+    document.querySelectorAll('.view-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.viewMode = btn.dataset.view;
+        document.querySelectorAll('.view-btn').forEach(b => {
+          const active = b.dataset.view === state.viewMode;
+          b.className = active
+            ? 'view-btn px-3 py-1 rounded-full text-xs font-bold transition bg-amber-400 text-slate-950 shadow'
+            : 'view-btn px-3 py-1 rounded-full text-xs font-semibold transition text-amber-100/80 hover:text-white';
+        });
+        computeLayoutTargets();
+        if (state.activeDayId) {
+          focusCameraOnDay(state.activeDayId);
+        } else {
+          resetCamera();
+        }
+      });
+    });
+
+    // Checklist modal events
+    document.getElementById('btn-checklist').addEventListener('click', () => {
+      renderChecklist();
+      const m = document.getElementById('checklist-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    });
+    document.getElementById('btn-close-checklist').addEventListener('click', () => {
+      const m = document.getElementById('checklist-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    });
+
+    // Backup modal events
+    document.getElementById('btn-backup').addEventListener('click', () => {
+      document.getElementById('reset-confirm-box').classList.add('hidden');
+      const m = document.getElementById('backup-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    });
+    document.getElementById('btn-close-backup').addEventListener('click', () => {
+      const m = document.getElementById('backup-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    });
+
+    document.getElementById('btn-export-json').addEventListener('click', () => {
+      const payload = {
+        app: 'madrid_memories_3d',
+        exportedAt: new Date().toISOString(),
+        photos: state.photos,
+        checklist: state.checklist
+      };
+      const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'madrid-memories-backup.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('קובץ הגיבוי הורד בהצלחה!');
+    });
+
+    document.getElementById('input-import-json').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (parsed && (parsed.photos || parsed.checklist)) {
+            state.photos = parsed.photos || {};
+            state.checklist = parsed.checklist || {};
+            saveState();
+            TRIP_DAYS.forEach(d => refreshDayTexture(d.id));
+            renderProgress();
+            renderDayStrip();
+            if (state.activeDayId) renderDrawer();
+            document.getElementById('backup-modal').classList.add('hidden');
+            document.getElementById('backup-modal').classList.remove('flex');
+            fireConfetti(true);
+            showToast('הזכרונות שוחזרו בהצלחה! 🎉');
+          } else {
+            showToast('קובץ הגיבוי אינו תקין');
+          }
+        } catch (err) {
+          showToast('שגיאה בקריאת קובץ הגיבוי');
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    document.getElementById('btn-reset-confirm-trigger').addEventListener('click', () => {
+      document.getElementById('reset-confirm-box').classList.remove('hidden');
+    });
+    document.getElementById('btn-reset-no').addEventListener('click', () => {
+      document.getElementById('reset-confirm-box').classList.add('hidden');
+    });
+    document.getElementById('btn-reset-yes').addEventListener('click', () => {
+      state.photos = {};
+      state.checklist = {};
+      saveState();
+      TRIP_DAYS.forEach(d => refreshDayTexture(d.id));
+      renderProgress();
+      renderDayStrip();
+      if (state.activeDayId) renderDrawer();
+      document.getElementById('reset-confirm-box').classList.add('hidden');
+      document.getElementById('backup-modal').classList.add('hidden');
+      document.getElementById('backup-modal').classList.remove('flex');
+      showToast('כל הנתונים אופסו בהצלחה');
+    });
+
+    // Lightbox close
+    document.getElementById('btn-close-lightbox').addEventListener('click', () => {
+      const lb = document.getElementById('lightbox-modal');
+      lb.classList.add('hidden');
+      lb.classList.remove('flex');
+    });
+    document.getElementById('lightbox-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'lightbox-modal') {
+        e.currentTarget.classList.add('hidden');
+        e.currentTarget.classList.remove('flex');
+      }
+    });
+
+    // Close modals on backdrop click
+    ['checklist-modal', 'backup-modal'].forEach(id => {
+      document.getElementById(id).addEventListener('click', (e) => {
+        if (e.target.id === id) {
+          e.currentTarget.classList.add('hidden');
+          e.currentTarget.classList.remove('flex');
+        }
+      });
+    });
+
+    // Keyboard shortcuts
+    window.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+      if (e.key === 'Escape') {
+        closeDayDrawer();
+        ['checklist-modal', 'backup-modal', 'lightbox-modal'].forEach(id => {
+          const el = document.getElementById(id);
+          el.classList.add('hidden');
+          el.classList.remove('flex');
+        });
+      }
+    });
+
+    // Initial UI boot
+    updateRotateIcon();
+    renderProgress();
+    renderDayStrip();
+    if (window.lucide) lucide.createIcons();
+  </script>
+</body>
+</html>
